@@ -150,15 +150,21 @@ async def generate_evaluation(
 
 # ─── AI 切割题目 ──────────────────────────────
 async def split_questions(text: str) -> list[dict]:
-    """用 AI 将文本切割为题目列表 [{title, industry}]"""
+    """用 AI 将文本切割为题目，包含标题、行业、难度、参考答案"""
     try:
         llm = _get_llm(streaming=False)
     except RuntimeError:
         return _fallback_split(text)
 
-    prompt = f"""请将以下文本中的面试题目逐条提取出来，每条标注题目标题和所属行业标签。
-以 JSON 数组格式返回，格式：[{{"title": "...", "industry": "..."}}]
-行业标签从以下选择：计算机、法律、金融、医疗、教育、建筑、传媒、其他
+    prompt = f"""请将以下文本中的面试题目逐条提取出来，为每条题目补充信息。
+
+以 JSON 数组格式返回，格式：
+[{{"title": "题目标题", "industry": "行业", "difficulty": 1, "answer": "参考答案"}}]
+
+要求：
+- industry 从以下选择：计算机、法律、金融、医疗、教育、建筑、传媒、其他
+- difficulty：1=简单（基础概念题），2=中等（需要一定经验），3=困难（深入原理或架构题）
+- answer：编写一段符合正常面试回答的参考答案，中文 200-500 字，模拟真实面试者的口语化回答，包含关键知识点但不啰嗦
 
 文本内容：
 {text[:6000]}"""
@@ -166,12 +172,17 @@ async def split_questions(text: str) -> list[dict]:
     try:
         response = await llm.ainvoke(prompt)
         content = response.content.strip()
-        # 提取 JSON 部分（可能被 markdown 包裹）
         if "```" in content:
             content = content.split("```")[1]
             if content.startswith("json"):
                 content = content[4:]
-        return json.loads(content)
+        items = json.loads(content)
+        # 确保字段完整
+        for item in items:
+            item.setdefault("industry", "其他")
+            item.setdefault("difficulty", 1)
+            item.setdefault("answer", "")
+        return items
     except Exception as e:
         logger.warning(f"AI 切割失败，使用兜底: {e}")
         return _fallback_split(text)
@@ -181,11 +192,10 @@ async def split_questions(text: str) -> list[dict]:
 def _fallback_split(text: str) -> list[dict]:
     lines = [l.strip() for l in text.split("\n") if l.strip()]
     items = []
-    for line in lines[:50]:  # 最多 50 条
-        # 去掉序号前缀
+    for line in lines[:50]:
         title = line.lstrip("0123456789.、)） ").strip()
         if len(title) > 5:
-            items.append({"title": title[:200], "industry": "其他"})
+            items.append({"title": title[:200], "industry": "其他", "difficulty": 1, "answer": ""})
     return items
 
 

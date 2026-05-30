@@ -6,6 +6,7 @@ import { questionApi } from '@/api'
 const tableData = ref([])
 const total = ref(0)
 const loading = ref(false)
+const selectedRows = ref([])
 
 const filters = reactive({
   keyword: '',
@@ -76,10 +77,46 @@ async function handleDelete(row) {
   fetchData()
 }
 
+async function batchDelete() {
+  const ids = selectedRows.value.map(r => r.id)
+  await Promise.all(ids.map(id => questionApi.remove(id)))
+  selectedRows.value = []
+  fetchData()
+}
+
+function handleSelectionChange(rows) {
+  selectedRows.value = rows
+}
+
 // ─── 导入 ──────────────────────
-const importFile = ref(null)
-function handleImportUpload() {
-  // TODO: 后端就绪后实现文件导入
+const importing = ref(false)
+const importPreview = ref([])
+const importDialogVisible = ref(false)
+
+async function handleFileChange(file) {
+  if (!file) return
+  importing.value = true
+  try {
+    const res = await questionApi.import(file.raw)
+    importPreview.value = res.data.items || []
+    importDialogVisible.value = true
+  } catch {
+    // 后端未就绪
+  } finally {
+    importing.value = false
+  }
+}
+
+async function confirmImport() {
+  const items = importPreview.value.map(item => ({
+    title: item.title,
+    answer: item.answer || '',
+    industry: item.industry || '其他',
+    difficulty: item.difficulty || 1,
+  }))
+  await questionApi.importConfirm(items)
+  importDialogVisible.value = false
+  fetchData()
 }
 </script>
 
@@ -112,20 +149,29 @@ function handleImportUpload() {
         <el-button type="primary" @click="onSearch">搜索</el-button>
       </div>
       <div class="toolbar-right">
+        <el-button
+          v-if="selectedRows.length"
+          type="danger"
+          plain
+          @click="batchDelete"
+        >
+          删除选中（{{ selectedRows.length }}）
+        </el-button>
         <el-button @click="openCreate">新增题目</el-button>
         <el-upload
           :auto-upload="false"
-          :on-change="(file) => importFile = file"
+          :on-change="handleFileChange"
           :show-file-list="false"
           accept=".md,.txt,.doc,.docx"
         >
-          <el-button type="primary" plain>导入文件</el-button>
+          <el-button type="primary" plain :loading="importing">导入文件</el-button>
         </el-upload>
       </div>
     </div>
 
     <!-- 表格 -->
-    <el-table :data="tableData" v-loading="loading" stripe style="width: 100%">
+    <el-table :data="tableData" v-loading="loading" stripe style="width: 100%" @selection-change="handleSelectionChange">
+      <el-table-column type="selection" width="45" />
       <el-table-column prop="title" label="题目标题" min-width="300" show-overflow-tooltip />
       <el-table-column prop="industry" label="行业" width="100" />
       <el-table-column prop="difficulty" label="难度" width="80">
@@ -187,6 +233,31 @@ function handleImportUpload() {
       <template #footer>
         <el-button @click="dialogVisible = false">取消</el-button>
         <el-button type="primary" @click="handleSave">保存</el-button>
+      </template>
+    </el-dialog>
+
+    <!-- 导入预览弹窗 -->
+    <el-dialog v-model="importDialogVisible" title="导入预览" width="800px">
+      <p style="margin-bottom: 12px; color: #888;">
+        AI 已识别 {{ importPreview.length }} 道题目，确认后导入题库
+      </p>
+      <el-table :data="importPreview" max-height="400" stripe>
+        <el-table-column prop="title" label="题目标题" min-width="260" show-overflow-tooltip />
+        <el-table-column prop="industry" label="行业" width="80" />
+        <el-table-column label="难度" width="70">
+          <template #default="{ row }">
+            <el-tag :type="row.difficulty === 3 ? 'danger' : row.difficulty === 2 ? 'warning' : ''" size="small">
+              {{ { 1: '简单', 2: '中等', 3: '困难' }[row.difficulty] || '-' }}
+            </el-tag>
+          </template>
+        </el-table-column>
+        <el-table-column prop="answer" label="参考答案" min-width="200" show-overflow-tooltip>
+          <template #default="{ row }">{{ (row.answer || '').slice(0, 60) }}{{ (row.answer || '').length > 60 ? '...' : '' }}</template>
+        </el-table-column>
+      </el-table>
+      <template #footer>
+        <el-button @click="importDialogVisible = false">取消</el-button>
+        <el-button type="primary" @click="confirmImport">确认导入</el-button>
       </template>
     </el-dialog>
   </div>

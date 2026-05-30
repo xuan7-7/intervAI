@@ -92,11 +92,14 @@ a {
   border-bottom: 1px solid #e8e8e8;
 }
 
-.logo-item {
+.logo-item,
+.logo-item.is-disabled {
   font-size: 20px;
   font-weight: 700;
   letter-spacing: 1px;
+  color: #222 !important;
   cursor: default !important;
+  opacity: 1 !important;
 }
 
 .menu-center {
