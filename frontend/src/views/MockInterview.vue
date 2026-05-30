@@ -54,8 +54,15 @@ function handleKeydown(e) {
   }
 }
 
+const ending = ref(false)
+
 async function handleEnd() {
-  await store.endInterview()
+  ending.value = true
+  try {
+    await store.endInterview()
+  } finally {
+    ending.value = false
+  }
 }
 
 function handleRestart() {
@@ -129,7 +136,7 @@ function handleFileChange(file) {
     <div v-if="store.isActive" class="chat-panel">
       <div class="chat-header">
         <span>{{ store.position }} 模拟面试</span>
-        <el-button type="danger" plain size="small" @click="handleEnd">结束面试</el-button>
+        <el-button type="danger" plain size="small" :loading="ending" @click="handleEnd">结束面试</el-button>
       </div>
 
       <div class="chat-body" ref="chatBody">
