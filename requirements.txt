@@ -1,0 +1,21 @@
+# ─── Web 框架 ──────────────────────────────
+fastapi>=0.110.0
+uvicorn[standard]>=0.27.0
+python-multipart>=0.0.9          # FastAPI 文件上传依赖
+
+# ─── 数据库 & 缓存 ─────────────────────────
+sqlalchemy>=2.0
+pymysql>=1.1.0                   # MySQL 驱动
+redis>=5.0.0
+
+# ─── AI 编排（LangChain + DeepSeek）────────
+langchain-core>=0.3.0            # ChatPromptTemplate / SystemMessage 等
+langchain-deepseek>=0.1.0        # ChatDeepSeek 流式对话
+
+# ─── 文件解析 ──────────────────────────────
+PyMuPDF>=1.23.0                  # PDF 文字提取（import fitz）
+python-docx>=1.1.0               # Word 文字提取
+
+# ─── 配置 & 校验 ───────────────────────────
+pydantic>=2.0
+python-dotenv>=1.0.0
